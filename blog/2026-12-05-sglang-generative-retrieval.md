@@ -16,7 +16,7 @@ Generative retrieval (GR) is now part of mainstream SGLang: a language model gen
 - **A request parameter, not a fork.** Beam search is switched on per request with `beam_width` on SGLang's native HTTP and Python APIs, served alongside chat and scoring traffic. Catalog constraints add one file shipped with the model.
 - **The catalog lives inside the model.** Trie-Head, a model-native output head, keeps decoding on valid catalog IDs while preserving full-vocabulary scores, with no Python callbacks and no retraining.
 - **Read the prompt once, not once per beam.** Shared-context attention reuses a request's prompt across tiles of up to 128 beams.
-- **GPU-native engineering from NVIDIA.** Sync-free launch lowers mean latency by 12.2%–22.5% on an RTX PRO 6000, and beam CUDA graphs, arriving in the next release, by up to **66.9%** on a B300 (0.6B model, one request in flight), with results bit-identical to eager decoding.
+- **GPU-native engineering from NVIDIA.** Sync-free launch lowers mean latency by 12.2%–22.5% on an RTX PRO 6000. Beam CUDA graphs, arriving in the next release, lower mean latency by up to **66.9%** on a B300 (0.6B model, one request in flight) and produce results bit-identical to eager decoding. In a separate [OneRec-1.7B benchmark](#onerec-latency-across-four-gpus) without catalog constraints, the in-review SGLang build showed **1.7–5.7× speedups on L20** and **1.9–4.7× on H20** over earlier published SGLang results, measured using whole-batch P99 latency.
 
 ## What Is Generative Retrieval?
 
@@ -111,7 +111,7 @@ Shared-context attention applies the shared-prefix idea of prior work such as Hy
 
 ## NVIDIA's Sync-Free Launch and CUDA Graphs
 
-With the math fixed, a new bottleneck appeared: on an RTX PRO 6000, the GPU sat idle for 69% of a 256-beam request while the host launched kernels, synchronized, and collected garbage. Xinyu Liu from NVIDIA, who had solved the same problem in NVIDIA's standalone SID-GR inference engine [[3]](https://github.com/NVIDIA/recsys-examples/tree/main/examples/sid-gr-inference), brought those lessons upstream.
+With the math fixed, a new bottleneck appeared: on an RTX PRO 6000, the GPU sat idle for 69% of a 256-beam request while the host launched kernels, synchronized, and collected garbage. Xinyu Liu of NVIDIA DevTech APAC brought sync-free launch and beam decode CUDA graphs to SGLang.
 
 First, the beam path stopped waiting on the host: inputs upload without blocking, so the host prepares the next step while the GPU runs the current one. Next, beam decode steps became CUDA graphs that replay bit-identically to eager decoding. Both merged just after the v1.0 release branch was cut, so they ship in the next SGLang release. Follow-ups in review extend replay to mixed beam widths and speed up selection when there is no trie, cutting batch latency by 8.9%–15.3% for OneRec-1.7B at 256 beams on an RTX PRO 6000.
 
@@ -174,7 +174,7 @@ In mid-2026, LinkedIn rebased that work for production parity, and RadixArk's Li
 <img src="/images/blog/sglang-generative-retrieval/fig8-timeline.png" alt="Timeline of beam search work in SGLang from January 2025 to December 2026, colored by organization: Tencent, LinkedIn, RadixArk, NVIDIA, Peking University and the community" style="display: block; width: 100%; max-width: 100%; height: auto; margin: 0.75rem auto 0;" />
 <p style="color: #6b7280; font-size: 0.875rem; margin-top: 0.25rem; margin-bottom: 1rem;"><strong>Figure 8.</strong> Milestones from January 2025 to December 2026, colored by organization, with community fix and extension PRs clustered beneath them.<br><strong>What to notice:</strong> the work was handed forward across Tencent, LinkedIn, RadixArk, NVIDIA, Peking University and the community.</p>
 
-NVIDIA's path shows why upstream matters: ideas first proven in its standalone SID-GR engine now reach every SGLang user. Along the way, nearly 20 contributors have opened beam-search pull requests, from scheduler fixes to tensor-parallel selection; [the appendix](#appendix-pull-requests) lists the main ones.
+Nearly 20 contributors have opened beam-search pull requests, from scheduler fixes to tensor-parallel selection. The [appendix](#appendix-pull-requests) lists the main ones.
 
 ## What's Next and How to Contribute
 
@@ -194,7 +194,7 @@ If you run generative retrieval or recommendation in production, open an issue o
 
 ## Acknowledgements
 
-We thank cswuyg at Tencent for the beam search design this work builds on. We thank Liangsheng Yin at RadixArk for landing beam search in SGLang and shepherding every change since. We thank Xinyu Liu and the NVIDIA SID-GR team for the GPU work. At LinkedIn, the work was led by Vedant Jhaveri, Arashpreet Singh Mor, Satyam Kumar, Alex Tsun, Qing Lan, Shaunak Mishra, and Sriram Vasudevan.
+We thank cswuyg at Tencent for the beam search design this work builds on. We thank Liangsheng Yin at RadixArk for landing beam search in SGLang and shepherding every change since. We thank Xinyu Liu, Junyi Qiu, Yulu Liu(Intern), Bin Chai and Alex Liu of NVIDIA DevTech APAC team for discussing and contributing GPU optimizations to SGLang. At LinkedIn, the work was led by Vedant Jhaveri, Arashpreet Singh Mor, Satyam Kumar, Alex Tsun, Qing Lan, Shaunak Mishra, and Sriram Vasudevan.
 
 We also thank the community contributors: laixinn, LingZ315, chenxb002, ishandhanani, yych0745, joshuuuasu, davidliuk, deep1blue, apex-mochen, geoffreyQiu, wangwu-30, kjuuii, GEJXD, and Haoyang Ping (Peking University).
 
